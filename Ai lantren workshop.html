@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Lantern Workshop (花灯工坊) - Cultural Heritage Game</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Ma Shan Zheng (Chinese brush accent) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #1f1224 0%, #0d0812 100%);
+            color: #fef3c7;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        .chinese-brush {
+            font-family: 'Ma Shan Zheng', cursive;
+        }
+        /* Gentle floating animation for lanterns */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+            50% { transform: translateY(-10px) rotate(1.5deg); }
+        }
+        @keyframes floatDelayed {
+            0%, 100% { transform: translateY(-6px) rotate(1.5deg); }
+            50% { transform: translateY(6px) rotate(-1.5deg); }
+        }
+        @keyframes pulseGlow {
+            0%, 100% { filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.55)); }
+            50% { filter: drop-shadow(0 0 28px rgba(251, 191, 36, 0.95)); }
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-float {
+            animation: floatSlow 4.5s ease-in-out infinite;
+        }
+        .animate-float-alt {
+            animation: floatDelayed 5.2s ease-in-out infinite;
+        }
+        .lantern-lit {
+            animation: pulseGlow 2.8s ease-in-out infinite;
+        }
+        .pop-in {
+            animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Subtle paper grain overlay */
+        .paper-card {
+            background: linear-gradient(145deg, rgba(45, 22, 34, 0.92), rgba(26, 13, 24, 0.96));
+            border: 1px solid rgba(251, 191, 36, 0.25);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+        }
+        .choice-btn {
+            transition: all 0.2s ease;
+        }
+        .choice-btn:hover {
+            transform: translateY(-2px);
+        }
+        .choice-btn.active {
+            border-color: #fbbf24;
+            background: rgba(251, 191, 36, 0.18);
+            box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative">
+
+    <!-- Background Interactive Star & Firework Canvas -->
+    <canvas id="skyCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- Top Navigation / Status Header -->
+    <header class="relative z-10 w-full max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <span class="text-2xl sm:text-3xl">🏮</span>
+            <div>
+                <h1 class="text-base sm:text-lg font-bold text-amber-300 tracking-wide">
+                    The Lantern Workshop <span class="chinese-brush text-xl text-red-400 ml-1">花灯工坊</span>
+                </h1>
+                <p class="text-xs text-amber-100/70 hidden sm:block">Theme: Cultural Heritage • Traditional Craft &amp; Festival</p>
+            </div>
+        </div>
+
+        <!-- Stage Progress Pills & Sound Toggle -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div id="stageBadges" class="hidden md:flex items-center gap-1.5 text-xs font-medium">
+                <span id="badge-1" class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">1. Craft</span>
+                <span class="text-amber-500/40">→</span>
+                <span id="badge-2" class="px-2.5 py-1 rounded-full bg-white/5 text-amber-100/50 border border-white/10">2. Riddles</span>
+                <span class="text-amber-500/40">→</span>
+                <span id="badge-3" class="px-2.5 py-1 rounded-full bg-white/5 text-amber-100/50 border border-white/10">3. Festival</span>
+            </div>
+
+            <button id="soundToggle" onclick="toggleSound()" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-amber-300/20 text-amber-200 text-sm flex items-center gap-1.5 transition" title="Toggle Sound Effects">
+                <span id="soundIcon">🔊</span>
+                <span class="hidden sm:inline text-xs font-medium" id="soundLabel">Sound On</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Game Container -->
+    <main class="relative z-10 flex-grow flex items-center justify-center w-full max-w-5xl mx-auto px-4 py-4">
+
+        <!-- ==================== SCREEN 0: WELCOME / TITLE ==================== -->
+        <section id="screen-intro" class="w-full max-w-2xl text-center paper-card rounded-3xl p-6 sm:p-10 pop-in">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-200 text-xs font-semibold mb-4">
+                <span>🏮 Cultural Heritage Theme</span>
+                <span>•</span>
+                <span>Learn by Playing</span>
+            </div>
+
+            <!-- Decorative Hero SVG Lantern -->
+            <div class="w-28 h-36 mx-auto mb-3 animate-float lantern-lit">
+                <svg viewBox="0 0 140 180" class="w-full h-full">
+                    <line x1="70" y1="5" x2="70" y2="26" stroke="#fbbf24" stroke-width="3"/>
+                    <rect x="46" y="24" width="48" height="10" rx="4" fill="#b45309" stroke="#fbbf24" stroke-width="1.5"/>
+                    <ellipse cx="70" cy="82" rx="44" ry="48" fill="#dc2626" stroke="#fbbf24" stroke-width="2.5"/>
+                    <ellipse cx="70" cy="82" rx="26" ry="48" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity="0.7"/>
+                    <circle cx="70" cy="82" r="22" fill="#fef3c7" opacity="0.22"/>
+                    <text x="70" y="92" text-anchor="middle" fill="#fde047" font-size="30" class="chinese-brush">福</text>
+                    <rect x="48" y="128" width="44" height="9" rx="4" fill="#b45309" stroke="#fbbf24" stroke-width="1.5"/>
+                    <line x1="70" y1="137" x2="70" y2="172" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+                    <line x1="63" y1="142" x2="60" y2="168" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="77" y1="142" x2="80" y2="168" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </div>
+
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-2">
+                Welcome to <span class="text-amber-300">The Lantern Workshop</span>
+            </h2>
+            <p class="text-amber-100/90 text-base sm:text-lg max-w-xl mx-auto mb-6 leading-relaxed">
+                For over 2,000 years, families in China have celebrated the <strong>Lantern Festival (元宵节)</strong> by making glowing paper lanterns and solving riddles together.
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left mb-8">
+                <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                    <div class="text-xl mb-1">✂️ 1. Craft</div>
+                    <p class="text-xs text-amber-100/80">Choose a shape, color, and paper-cut wish to build your own lantern.</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                    <div class="text-xl mb-1">💡 2. Solve Riddles</div>
+                    <p class="text-xs text-amber-100/80">Read fun clues hanging from festival lanterns to discover daily traditions.</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                    <div class="text-xl mb-1">🎆 3. Celebrate</div>
+                    <p class="text-xs text-amber-100/80">Release your lantern into the night sky and launch celebration fireworks!</p>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-bold text-lg shadow-lg shadow-red-900/50 transition transform hover:scale-105 active:scale-95">
+                Start Crafting My Lantern →
+            </button>
+        </section>
+
+        <!-- ==================== SCREEN 1: CRAFT YOUR LANTERN ==================== -->
+        <section id="screen-craft" class="hidden w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-center pop-in">
+            
+            <!-- Left Column: Live Interactive Lantern Preview -->
+            <div class="lg:col-span-5 paper-card rounded-3xl p-6 flex flex-col items-center justify-between min-h-[390px] relative overflow-hidden">
+                <div class="w-full flex items-center justify-between text-xs text-amber-200/80 mb-2">
+                    <span class="px-2.5 py-1 rounded-full bg-white/10 font-medium">Live Preview</span>
+                    <span id="litStatusBadge" class="px-2.5 py-1 rounded-full bg-white/10 text-amber-100/60">Candle Unlit</span>
+                </div>
+
+                <!-- Dynamic SVG Lantern Canvas -->
+                <div id="lanternPreviewWrapper" class="w-56 h-64 sm:w-64 sm:h-72 flex items-center justify-center my-2 animate-float transition-all duration-500">
+                    <svg id="customLanternSVG" viewBox="0 0 220 270" class="w-full h-full overflow-visible">
+                        <!-- Hanging Cord -->
+                        <line x1="110" y1="6" x2="110" y2="38" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+                        <circle cx="110" cy="14" r="5" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+
+                        <!-- Top Wooden Cap -->
+                        <rect x="72" y="36" width="76" height="14" rx="5" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
+
+                        <!-- Lantern Body Group (Dynamically Updated) -->
+                        <g id="lanternBodyGroup"></g>
+
+                        <!-- Warm Candle Glow (Hidden until Step 4) -->
+                        <g id="candleGlowGroup" opacity="0" class="transition-opacity duration-700">
+                            <circle cx="110" cy="125" r="38" fill="url(#warmGlowGrad)"/>
+                            <ellipse cx="110" cy="134" rx="6" ry="11" fill="#fef08a"/>
+                            <ellipse cx="110" cy="136" rx="3" ry="6" fill="#ffffff"/>
+                        </g>
+
+                        <!-- Paper-Cut Character Stamp -->
+                        <g id="stampGroup" transform="translate(110, 125)">
+                            <circle cx="0" cy="0" r="28" fill="#fef3c7" fill-opacity="0.16" stroke="#fde047" stroke-width="1.5" stroke-dasharray="3 2"/>
+                            <text id="lanternCharText" x="0" y="12" text-anchor="middle" fill="#fde047" font-size="38" class="chinese-brush transition-transform duration-500">福</text>
+                        </g>
+
+                        <!-- Bottom Wooden Cap -->
+                        <rect x="76" y="198" width="68" height="13" rx="5" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
+
+                        <!-- Silk Tassel (Hidden until Step 4 or toggled) -->
+                        <g id="tasselGroup" opacity="0.25" class="transition-opacity duration-500">
+                            <circle cx="110" cy="216" r="5" fill="#fbbf24"/>
+                            <line x1="110" y1="220" x2="110" y2="262" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+                            <line x1="103" y1="223" x2="98" y2="258" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+                            <line x1="117" y1="223" x2="122" y2="258" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+                        </g>
+
+                        <defs>
+                            <radialGradient id="warmGlowGrad" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+                                <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.45"/>
+                                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+                            </radialGradient>
+                        </defs>
+                    </svg>
+                </div>
+
+                <!-- Live Cultural Meaning Box -->
+                <div id="culturalMeaningTip" class="w-full p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-center">
+                    <p class="text-xs sm:text-sm text-amber-100 font-medium" id="meaningText">
+                        Choose a lantern frame shape on the right to begin!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Right Column: Step-by-Step Craft Controls -->
+            <div class="lg:col-span-7 paper-card rounded-3xl p-6 sm:p-7">
+                <!-- Step Tabs -->
+                <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-5">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-400" id="craftStepLabel">Step 1 of 4</span>
+                        <h3 class="text-xl sm:text-2xl font-bold text-white" id="craftStepTitle">Choose the Lantern Frame</h3>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <span id="dot-1" class="w-3 h-3 rounded-full bg-amber-400"></span>
+                        <span id="dot-2" class="w-3 h-3 rounded-full bg-white/20"></span>
+                        <span id="dot-3" class="w-3 h-3 rounded-full bg-white/20"></span>
+                        <span id="dot-4" class="w-3 h-3 rounded-full bg-white/20"></span>
+                    </div>
+                </div>
+
+                <!-- STEP 1: SHAPE -->
+                <div id="craft-step-1" class="space-y-3">
+                    <p class="text-sm text-amber-100/80 mb-3">Every lantern shape carries a special wish. Tap one to build the bamboo frame:</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <button onclick="selectShape('round')" id="btn-shape-round" class="choice-btn active p-4 rounded-2xl border border-white/15 bg-white/5 text-left">
+                            <div class="text-2xl mb-1.5">🏮</div>
+                            <div class="font-bold text-white text-sm">Round Lantern</div>
+                            <div class="text-xs text-amber-300 mt-0.5">团圆灯 (Tuányuán)</div>
+                            <p class="text-xs text-amber-100/70 mt-2">Round like the full moon—stands for family togetherness.</p>
+                        </button>
+                        <button onclick="selectShape('palace')" id="btn-shape-palace" class="choice-btn p-4 rounded-2xl border border-white/15 bg-white/5 text-left">
+                            <div class="text-2xl mb-1.5">🏯</div>
+                            <div class="font-bold text-white text-sm">Palace Lantern</div>
+                            <div class="text-xs text-amber-300 mt-0.5">宫灯 (Gōngdēng)</div>
+                            <p class="text-xs text-amber-100/70 mt-2">Six-sided wooden frame once used in historic royal halls.</p>
+                        </button>
+                        <button onclick="selectShape('lotus')" id="btn-shape-lotus" class="choice-btn p-4 rounded-2xl border border-white/15 bg-white/5 text-left">
+                            <div class="text-2xl mb-1.5">🪷</div>
+                            <div class="font-bold text-white text-sm">Lotus Lantern</div>
+                            <div class="text-xs text-amber-300 mt-0.5">荷花灯 (Héhuā)</div>
+                            <p class="text-xs text-amber-100/70 mt-2">Shaped like a blooming water flower—symbol of peace and kindness.</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STEP 2: SILK & PAPER COLOR -->
+                <div id="craft-step-2" class="hidden space-y-3">
+                    <p class="text-sm text-amber-100/80 mb-3">Stretch fine silk paper over the bamboo frame. Pick a traditional festival color:</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <button onclick="selectColor('red')" id="btn-color-red" class="choice-btn active p-4 rounded-2xl border border-white/15 bg-white/5 text-left">
+                            <div class="w-8 h-8 rounded-full bg-red-600 border-2 border-amber-300 mb-2"></div>
+                            <div class="font-bold text-white text-sm">Festival Red</div>
+                            <div class="text-xs text-red-300 mt-0.5">中国红 • Joy &amp; Luck</div>
+                            <p class="text-xs text-amber-100/70 mt-2">The most popular celebration color; welcomes good fortune.</p>
+                        </button>
+                        <button onclick="selectColor('gold')" id="btn-color-gold" class="choice-btn p-4 rounded-2xl border border-white/15 bg-white/5 text-left">
+                            <div class="w-8 h-8 rounded-full bg-amber-500 border-2 border-white mb-2"></div>
+                            <div class="font-bold text-white text-sm">Warm Gold</div>
+                            <div class="text-xs text-amber-300 mt-0.5">明黄色 • Hope &amp; Light</div>
+                            <p class="text-xs text-amber-100/70 mt-2">Shines like sunlight and warm harvest fields.</p>
+                        </button>
+                        <button onclick="selectColor('jade')" id="btn-color-jade" class="choice-btn p-4 rounded-2xl border border-white/15 bg-white/5 text-left">
+                            <div class="w-8 h-8 rounded-full bg-emerald-600 border-2 border-amber-300 mb-2"></div>
+                            <div class="font-bold text-white text-sm">Jade Green</div>
+                            <div class="text-xs text-emerald-300 mt-0.5">翡翠绿 • Harmony</div>
+                            <p class="text-xs text-amber-100/70 mt-2">Inspired by jade stone and fresh spring leaves.</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STEP 3: PAPER-CUT WISH STAMP -->
+                <div id="craft-step-3" class="hidden space-y-3">
+                    <p class="text-sm text-amber-100/80 mb-2">Stick a red-and-gold <strong>paper-cut character (剪纸)</strong> on the front to share a good wish:</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <button onclick="selectChar('福', 'Good Fortune')" id="btn-char-福" class="choice-btn active p-3.5 rounded-2xl border border-white/15 bg-white/5 text-left">
+                            <div class="chinese-brush text-3xl text-amber-300 mb-1">福</div>
+                            <div class="font-bold text-white text-sm">Fú (Good Luck)</div>
+                            <p class="text-xs text-amber-100/70 mt-1">Wishes happiness and blessings for the home.</p>
+                        </button>
+                        <button onclick="selectChar('春', 'New Spring')" id="btn-char-春" class="choice-btn p-3.5 rounded-2xl border border-white/15 bg-white/5 text-left">
+                            <div class="chinese-brush text-3xl text-amber-300 mb-1">春</div>
+                            <div class="font-bold text-white text-sm">Chūn (Spring)</div>
+                            <p class="text-xs text-amber-100/70 mt-1">Celebrates fresh starts and warm weather.</p>
+                        </button>
+                        <button onclick="selectChar('和', 'Peace & Harmony')" id="btn-char-和" class="choice-btn p-3.5 rounded-2xl border border-white/15 bg-white/5 text-left">
+                            <div class="chinese-brush text-3xl text-amber-300 mb-1">和</div>
+                            <div class="font-bold text-white text-sm">Hé (Harmony)</div>
+                            <p class="text-xs text-amber-100/70 mt-1">Wishes friendship and peace among neighbors.</p>
+                        </button>
+                    </div>
+
+                    <!-- Fun Cultural Wordplay Mini-Interaction -->
+                    <div class="mt-3 p-3.5 rounded-2xl bg-red-950/60 border border-amber-400/30 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div class="text-xs text-amber-100/90">
+                            <strong class="text-amber-300">Fun Custom:</strong> People often hang the character <strong>upside down</strong>! In Mandarin, "upside down" (<em>dào</em>) sounds just like "arrived" (<em>dào</em>)—meaning <em>"Good luck has arrived!"</em>
+                        </div>
+                        <button onclick="toggleFlipChar()" id="flipCharBtn" class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/50 text-amber-200 text-xs font-bold transition">
+                            🔄 Flip Upside Down
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STEP 4: SILK TASSEL & LIGHT THE CANDLE -->
+                <div id="craft-step-4" class="hidden space-y-4">
+                    <p class="text-sm text-amber-100/80">Your lantern is almost ready! Add the silk tassel at the bottom and light the warm candle inside:</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button onclick="attachTassel()" id="btnAttachTassel" class="p-4 rounded-2xl border border-amber-300/40 bg-amber-500/15 hover:bg-amber-500/25 text-left transition flex items-center gap-3">
+                            <span class="text-3xl">🧶</span>
+                            <div>
+                                <div class="font-bold text-white text-sm" id="tasselBtnTitle">1. Tie the Silk Tassel</div>
+                                <div class="text-xs text-amber-100/75">Tassel (穗 <em>suì</em>) sounds like "year-round peace."</div>
+                            </div>
+                        </button>
+                        <button onclick="lightCandle()" id="btnLightCandle" class="p-4 rounded-2xl border border-amber-300/40 bg-amber-500/15 hover:bg-amber-500/25 text-left transition flex items-center gap-3">
+                            <span class="text-3xl">🕯️</span>
+                            <div>
+                                <div class="font-bold text-white text-sm" id="candleBtnTitle">2. Light the Candle</div>
+                                <div class="text-xs text-amber-100/75">Brings warm light to the evening street festival.</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step Navigation Buttons -->
+                <div class="mt-7 pt-4 border-t border-white/10 flex items-center justify-between">
+                    <button id="prevStepBtn" onclick="changeCraftStep(-1)" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-amber-100 text-sm font-medium invisible">
+                        ← Back
+                    </button>
+                    <button id="nextStepBtn" onclick="changeCraftStep(1)" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-sm shadow-md transition">
+                        Next Step →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== SCREEN 2: LANTERN RIDDLE NIGHT ==================== -->
+        <section id="screen-riddles" class="hidden w-full pop-in">
+            <div class="text-center max-w-2xl mx-auto mb-6">
+                <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold">
+                    Stage 2 • 猜灯谜 (Cāi Dēngmí)
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-2">Lantern Riddle Street</h2>
+                <p class="text-sm sm:text-base text-amber-100/85 mt-1">
+                    During the festival, paper riddles hang from glowing lanterns. Tap each lantern below to solve all <strong>4 cultural riddles</strong>!
+                </p>
+            </div>
+
+            <!-- 4 Hanging Lantern Cards -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto mb-6" id="riddleLanternGrid">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Active Riddle Modal / Interactive Panel -->
+            <div id="riddleActiveBox" class="max-w-2xl mx-auto paper-card rounded-3xl p-6 sm:p-7">
+                <div id="riddlePromptArea">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-400" id="riddleNumberLabel">Riddle 1 of 4</span>
+                        <span class="text-xs text-amber-200/70" id="riddleScoreLabel">Solved: 0 / 4</span>
+                    </div>
+                    <p class="text-lg sm:text-xl font-semibold text-white leading-relaxed mb-5" id="riddleQuestionText">
+                        Tap a lantern above to read its riddle!
+                    </p>
+                    <div id="riddleOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Answer buttons injected here -->
+                    </div>
+                </div>
+
+                <!-- Feedback Banner after answering -->
+                <div id="riddleFeedbackBox" class="hidden mt-4 p-4 rounded-2xl border">
+                    <div class="font-bold text-base mb-1" id="riddleFeedbackTitle"></div>
+                    <p class="text-sm leading-relaxed" id="riddleFeedbackText"></p>
+                </div>
+            </div>
+
+            <!-- Continue to Finale Button (Appears once all 4 are solved) -->
+            <div id="toFinaleWrapper" class="hidden text-center mt-6">
+                <button onclick="goToFinale()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-bold text-lg shadow-xl transition transform hover:scale-105">
+                    Release My Lantern Into the Festival Sky! 🎆 →
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== SCREEN 3: FESTIVAL CELEBRATION & KEEPSAKE ==================== -->
+        <section id="screen-finale" class="hidden w-full max-w-3xl mx-auto paper-card rounded-3xl p-6 sm:p-9 text-center pop-in">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-semibold mb-3">
+                🎉 Festival Celebration Complete!
+            </div>
+            <h2 class="text-2xl sm:text-4xl font-extrabold text-white mb-2">
+                Happy Lantern Festival! <span class="chinese-brush text-amber-300">元宵节快乐</span>
+            </h2>
+            <p class="text-sm sm:text-base text-amber-100/85 max-w-xl mx-auto mb-6">
+                Your lantern is glowing in the night sky! Tap anywhere on the dark sky or press the button below to launch celebration fireworks.
+            </p>
+
+            <!-- Keepsake Summary Card -->
+            <div class="bg-black/35 border border-amber-400/30 rounded-2xl p-5 mb-6 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center text-left">
+                <!-- Mini Render of User's Crafted Lantern -->
+                <div class="sm:col-span-4 flex justify-center">
+                    <div id="finaleLanternClone" class="w-32 h-40 animate-float lantern-lit"></div>
+                </div>
+                <!-- Cultural Breakdown -->
+                <div class="sm:col-span-8 space-y-2.5">
+                    <h3 class="text-base font-bold text-amber-300 border-b border-white/10 pb-1.5">
+                        Your Cultural Craft Summary
+                    </h3>
+                    <div class="text-sm text-amber-100/90 flex items-start gap-2">
+                        <span>🏮</span>
+                        <span id="summaryShape"><strong>Frame:</strong> Round Reunion Lantern — symbolizes family togetherness.</span>
+                    </div>
+                    <div class="text-sm text-amber-100/90 flex items-start gap-2">
+                        <span>🎨</span>
+                        <span id="summaryColor"><strong>Color:</strong> Festival Red — brings joy and good luck.</span>
+                    </div>
+                    <div class="text-sm text-amber-100/90 flex items-start gap-2">
+                        <span>✂️</span>
+                        <span id="summaryChar"><strong>Paper-Cut Wish:</strong> 福 (Fú) — good fortune for everyone.</span>
+                    </div>
+                    <div class="text-sm text-amber-100/90 flex items-start gap-2">
+                        <span>💡</span>
+                        <span><strong>Riddles Solved:</strong> 4 / 4 Chinese Festival Traditions unlocked!</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button onclick="triggerCelebrationBurst()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-base shadow-lg transition transform active:scale-95">
+                    🎆 Launch Fireworks
+                </button>
+                <button onclick="resetGame()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-base transition">
+                    🔄 Craft Another Lantern
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Gentle Footer Note -->
+    <footer class="relative z-10 text-center py-3 px-4 text-xs text-amber-100/50">
+        Designed for Ms. Yip's Class • Exploring Chinese Cultural Heritage Through Play
+    </footer>
+
+    <script>
+        /* ==========================================================================
+           1. AUDIO ENGINE (Synthesized Gentle Plucks & Chimes - Zero External Files)
+           ========================================================================== */
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Play a warm pentatonic note (Chinese traditional scale: C, D, E, G, A)
+        function playChime(freq = 523.25, duration = 0.35, type = 'sine') {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+                gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                // Ignore audio block if browser restricts before gesture
+            }
+        }
+
+        function playSuccessMelody() {
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            notes.forEach((n, idx) => {
+                setTimeout(() => playChime(n, 0.45, 'triangle'), idx * 110);
+            });
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundLabel').textContent = soundEnabled ? 'Sound On' : 'Muted';
+            if (soundEnabled) playChime(659.25, 0.25);
+        }
+
+        /* ==========================================================================
+           2. GAME STATE & CULTURAL DATA
+           ========================================================================== */
+        const state = {
+            craftStep: 1,
+            shape: 'round',
+            color: 'red',
+            char: '福',
+            charMeaning: 'Good Fortune',
+            flipped: false,
+            hasTassel: false,
+            isLit: false,
+            currentRiddleIdx: 0,
+            solvedRiddles: [false, false, false, false]
+        };
+
+        const shapeInfo = {
+            round: {
+                name: 'Round Reunion Lantern (团圆灯)',
+                tip: 'Round lanterns look like the full moon—representing family unity and wholeness.'
+            },
+            palace: {
+                name: 'Palace Lantern (宫灯)',
+                tip: 'Palace lanterns have six carved wooden sides and were hung in ancient halls and gardens.'
+            },
+            lotus: {
+                name: 'Lotus Lantern (荷花灯)',
+                tip: 'The lotus flower grows cleanly out of water—symbolizing kindness, purity, and peace.'
+            }
+        };
+
+        const colorInfo = {
+            red: {
+                name: 'Festival Red (中国红)',
+                fill: '#dc2626',
+                stroke: '#fbbf24',
+                inner: '#991b1b',
+                tip: 'Red is the signature color of Chinese festivals—it symbolizes joy, warmth, and good luck.'
+            },
+            gold: {
+                name: 'Warm Gold (明黄色)',
+                fill: '#d97706',
+                stroke: '#fef08a',
+                inner: '#92400e',
+                tip: 'Gold represents brightness, sunshine, and wishes for a rich harvest.'
+            },
+            jade: {
+                name: 'Jade Green (翡翠绿)',
+                fill: '#059669',
+                stroke: '#fde047',
+                inner: '#065f46',
+                tip: 'Jade is treasured in Chinese culture for peace, harmony, and spring renewal.'
+            }
+        };
+
+        const riddlesData = [
+            {
+                id: 0,
+                icon: '🥣',
+                title: 'Sweet Bowl',
+                question: 'I am round like the full moon, soft and white, filled with sweet sesame or peanut paste, and served in warm soup. My name sounds like "family reunion." What am I?',
+                options: [
+                    { text: 'Tangyuan (Sweet Rice Balls)', correct: true },
+                    { text: 'Spring Rolls', correct: false },
+                    { text: 'Noodle Soup', correct: false },
+                    { text: 'Mooncake', correct: false }
+                ],
+                fact: 'Correct! Eating Tangyuan (汤圆) during the Lantern Festival symbolizes the family staying happy and together all year.'
+            },
+            {
+                id: 1,
+                icon: '🎈',
+                title: 'Sky Wish',
+                question: 'I have no wings and no engine, yet I float high into the starry night sky. People write wishes on my paper sides before lighting my small flame. What am I?',
+                options: [
+                    { text: 'Paper Kite', correct: false },
+                    { text: 'Sky Lantern (Kongming Lantern)', correct: true },
+                    { text: 'Folding Fan', correct: false },
+                    { text: 'Silk Umbrella', correct: false }
+                ],
+                fact: 'Well done! Sky lanterns (孔明灯) rise using warm air, carrying people’s hopes and wishes into the night sky.'
+            },
+            {
+                id: 2,
+                icon: '🐉',
+                title: 'Drum Beat',
+                question: 'I am long, colorful, and bright. A team of dancers holds me up on poles so I twist and wave through the street to the beat of loud drums and cymbals. What am I?',
+                options: [
+                    { text: 'Bamboo Flute', correct: false },
+                    { text: 'Calligraphy Brush', correct: false },
+                    { text: 'Dragon Lantern Dance', correct: true },
+                    { text: 'Tea Kettle', correct: false }
+                ],
+                fact: 'Spot on! In Chinese culture, the dragon is a friendly symbol of good rain, strong energy, and good harvests.'
+            },
+            {
+                id: 3,
+                icon: '✂️',
+                title: 'Red Window Art',
+                question: 'I am made from a single sheet of red paper folded and snipped with scissors into flowers, animals, or lucky words, then placed on windows for festivals. What am I?',
+                options: [
+                    { text: 'Porcelain Vase', correct: false },
+                    { text: 'Paper-Cutting (Jiǎnzhǐ)', correct: true },
+                    { text: 'Stone Seal', correct: false },
+                    { text: 'Silk Ribbon', correct: false }
+                ],
+                fact: 'Awesome! Chinese paper-cutting (剪纸) is a UNESCO-recognized heritage craft practiced with simple scissors and red paper.'
+            }
+        ];
+
+        /* ==========================================================================
+           3. SCREEN TRANSITIONS & STAGE 1 CRAFT LOGIC
+           ========================================================================== */
+        function setActiveBadge(stageNum) {
+            for (let i = 1; i <= 3; i++) {
+                const el = document.getElementById(`badge-${i}`);
+                if (i === stageNum) {
+                    el.className = 'px-2.5 py-1 rounded-full bg-amber-500/25 text-amber-300 border border-amber-400/60 font-bold';
+                } else if (i < stageNum) {
+                    el.className = 'px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+                } else {
+                    el.className = 'px-2.5 py-1 rounded-full bg-white/5 text-amber-100/50 border border-white/10';
+                }
+            }
+        }
+
+        function startGame() {
+            playChime(523.25, 0.3);
+            document.getElementById('screen-intro').classList.add('hidden');
+            document.getElementById('screen-craft').classList.remove('hidden');
+            setActiveBadge(1);
+            renderLanternSVG();
+            updateCraftStepUI();
+        }
+
+        function renderLanternSVG() {
+            const bodyGroup = document.getElementById('lanternBodyGroup');
+            const c = colorInfo[state.color];
+            let shapeSVG = '';
+
+            if (state.shape === 'round') {
+                shapeSVG = `
+                    <ellipse cx="110" cy="124" rx="68" ry="74" fill="${c.fill}" stroke="${c.stroke}" stroke-width="3"/>
+                    <ellipse cx="110" cy="124" rx="44" ry="74" fill="none" stroke="${c.stroke}" stroke-width="1.5" opacity="0.65"/>
+                    <ellipse cx="110" cy="124" rx="20" ry="74" fill="none" stroke="${c.stroke}" stroke-width="1.2" opacity="0.45"/>
+                `;
+            } else if (state.shape === 'palace') {
+                shapeSVG = `
+                    <polygon points="74,50 146,50 172,124 146,198 74,198 48,124" fill="${c.fill}" stroke="${c.stroke}" stroke-width="3"/>
+                    <line x1="88" y1="50" x2="88" y2="198" stroke="${c.stroke}" stroke-width="2" opacity="0.8"/>
+                    <line x1="132" y1="50" x2="132" y2="198" stroke="${c.stroke}" stroke-width="2" opacity="0.8"/>
+                    <!-- Decorative corner eaves -->
+                    <path d="M72,50 Q55,44 46,54" fill="none" stroke="${c.stroke}" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M148,50 Q165,44 174,54" fill="none" stroke="${c.stroke}" stroke-width="3" stroke-linecap="round"/>
+                `;
+            } else if (state.shape === 'lotus') {
+                shapeSVG = `
+                    <!-- Outer Lotus Petals -->
+                    <path d="M110,198 C45,185 32,115 62,72 C78,105 90,145 110,198 Z" fill="${c.inner}" stroke="${c.stroke}" stroke-width="2"/>
+                    <path d="M110,198 C175,185 188,115 158,72 C142,105 130,145 110,198 Z" fill="${c.inner}" stroke="${c.stroke}" stroke-width="2"/>
+                    <!-- Main Center Petal -->
+                    <path d="M110,46 C64,85 62,162 110,198 C158,162 156,85 110,46 Z" fill="${c.fill}" stroke="${c.stroke}" stroke-width="3"/>
+                `;
+            }
+
+            bodyGroup.innerHTML = shapeSVG;
+
+            // Update Paper-Cut Character & Flip state
+            const charEl = document.getElementById('lanternCharText');
+            charEl.textContent = state.char;
+            if (state.flipped) {
+                charEl.setAttribute('transform', 'rotate(180 0 -2)');
+            } else {
+                charEl.removeAttribute('transform');
+            }
+
+            // Tassel & Candle visibility
+            document.getElementById('tasselGroup').style.opacity = state.hasTassel ? '1' : '0.2';
+            document.getElementById('candleGlowGroup').style.opacity = state.isLit ? '1' : '0';
+
+            const wrapper = document.getElementById('lanternPreviewWrapper');
+            const statusBadge = document.getElementById('litStatusBadge');
+            if (state.isLit) {
+                wrapper.classList.add('lantern-lit');
+                statusBadge.textContent = '✨ Glowing Warmly!';
+                statusBadge.className = 'px-2.5 py-1 rounded-full bg-amber-400/25 text-amber-200 border border-amber-300/50 font-semibold';
+            } else {
+                wrapper.classList.remove('lantern-lit');
+                statusBadge.textContent = 'Candle Unlit';
+                statusBadge.className = 'px-2.5 py-1 rounded-full bg-white/10 text-amber-100/60';
+            }
+        }
+
+        function selectShape(shape) {
+            state.shape = shape;
+            playChime(523.25, 0.25);
+            ['round', 'palace', 'lotus'].forEach(s => {
+                document.getElementById(`btn-shape-${s}`).classList.toggle('active', s === shape);
+            });
+            document.getElementById('meaningText').textContent = shapeInfo[shape].tip;
+            renderLanternSVG();
+        }
+
+        function selectColor(color) {
+            state.color = color;
+            playChime(587.33, 0.25);
+            ['red', 'gold', 'jade'].forEach(c => {
+                document.getElementById(`btn-color-${c}`).classList.toggle('active', c === color);
+            });
+            document.getElementById('meaningText').textContent = colorInfo[color].tip;
+            renderLanternSVG();
+        }
+
+        function selectChar(char, meaning) {
+            state.char = char;
+            state.charMeaning = meaning;
+            playChime(659.25, 0.25);
+            ['福', '春', '和'].forEach(ch => {
+                document.getElementById(`btn-char-${ch}`).classList.toggle('active', ch === char);
+            });
+            document.getElementById('meaningText').textContent = `Paper-Cut "${char}" (${meaning}): Placed on lanterns to share good wishes with everyone who passes by.`;
+            renderLanternSVG();
+        }
+
+        function toggleFlipChar() {
+            state.flipped = !state.flipped;
+            playChime(783.99, 0.3);
+            const btn = document.getElementById('flipCharBtn');
+            if (state.flipped) {
+                btn.textContent = '✅ Upside Down (Arrived!)';
+                btn.classList.add('bg-amber-400', 'text-slate-950');
+                document.getElementById('meaningText').textContent = `Clever wordplay! "${state.char}到了" means "${state.charMeaning} has arrived!"`;
+            } else {
+                btn.textContent = '🔄 Flip Upside Down';
+                btn.classList.remove('bg-amber-400', 'text-slate-950');
+                document.getElementById('meaningText').textContent = `Character "${state.char}" is upright.`;
+            }
+            renderLanternSVG();
+        }
+
+        function attachTassel() {
+            state.hasTassel = true;
+            playChime(659.25, 0.3);
+            const btn = document.getElementById('btnAttachTassel');
+            btn.classList.add('border-emerald-400', 'bg-emerald-500/20');
+            document.getElementById('tasselBtnTitle').textContent = '✅ Silk Tassel Attached!';
+            document.getElementById('meaningText').textContent = 'A red and gold tassel balances the lantern in the evening breeze.';
+            renderLanternSVG();
+            checkStep4Ready();
+        }
+
+        function lightCandle() {
+            state.isLit = true;
+            playSuccessMelody();
+            const btn = document.getElementById('btnLightCandle');
+            btn.classList.add('border-amber-300', 'bg-amber-500/30');
+            document.getElementById('candleBtnTitle').textContent = '✅ Candle Lit!';
+            document.getElementById('meaningText').textContent = 'Your lantern is glowing! Ready to walk down Lantern Riddle Street.';
+            renderLanternSVG();
+            checkStep4Ready();
+        }
+
+        function checkStep4Ready() {
+            const nextBtn = document.getElementById('nextStepBtn');
+            if (state.craftStep === 4) {
+                nextBtn.textContent = 'Visit Lantern Riddle Street →';
+            }
+        }
+
+        function changeCraftStep(delta) {
+            // Auto-complete tassel & candle if user clicks "Visit Lantern Riddle Street" on Step 4
+            if (state.craftStep === 4 && delta === 1) {
+                if (!state.hasTassel) attachTassel();
+                if (!state.isLit) lightCandle();
+                goToRiddles();
+                return;
+            }
+
+            state.craftStep = Math.max(1, Math.min(4, state.craftStep + delta));
+            playChime(523.25 + state.craftStep * 40, 0.2);
+            updateCraftStepUI();
+        }
+
+        function updateCraftStepUI() {
+            const titles = {
+                1: 'Choose the Lantern Frame',
+                2: 'Pick the Silk Paper Color',
+                3: 'Add a Paper-Cut Wish',
+                4: 'Tassel & Warm Candle'
+            };
+
+            document.getElementById('craftStepLabel').textContent = `Step ${state.craftStep} of 4`;
+            document.getElementById('craftStepTitle').textContent = titles[state.craftStep];
+
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`craft-step-${i}`).classList.toggle('hidden', i !== state.craftStep);
+                const dot = document.getElementById(`dot-${i}`);
+                dot.className = i <= state.craftStep ? 'w-3 h-3 rounded-full bg-amber-400' : 'w-3 h-3 rounded-full bg-white/20';
+            }
+
+            const prevBtn = document.getElementById('prevStepBtn');
+            prevBtn.classList.toggle('invisible', state.craftStep === 1);
+
+            const nextBtn = document.getElementById('nextStepBtn');
+            if (state.craftStep === 4) {
+                nextBtn.textContent = 'Visit Lantern Riddle Street →';
+            } else {
+                nextBtn.textContent = 'Next Step →';
+            }
+        }
+
+        /* ==========================================================================
+           4. STAGE 2: LANTERN RIDDLES LOGIC
+           ========================================================================== */
+        function goToRiddles() {
+            document.getElementById('screen-craft').classList.add('hidden');
+            document.getElementById('screen-riddles').classList.remove('hidden');
+            setActiveBadge(2);
+            renderRiddleLanterns();
+            selectRiddle(0);
+        }
+
+        function renderRiddleLanterns() {
+            const grid = document.getElementById('riddleLanternGrid');
+            grid.innerHTML = '';
+
+            riddlesData.forEach((r, idx) => {
+                const isSolved = state.solvedRiddles[idx];
+                const isSelected = state.currentRiddleIdx === idx;
+                const animClass = idx % 2 === 0 ? 'animate-float' : 'animate-float-alt';
+
+                const card = document.createElement('button');
+                card.onclick = () => selectRiddle(idx);
+                card.className = `${animClass} p-4 rounded-2xl border transition flex flex-col items-center text-center relative ${
+                    isSelected
+                        ? 'bg-amber-500/20 border-amber-300 shadow-lg shadow-amber-950/50'
+                        : isSolved
+                        ? 'bg-emerald-950/40 border-emerald-400/50'
+                        : 'bg-white/5 border-white/15 hover:bg-white/10'
+                }`;
+
+                card.innerHTML = `
+                    <div class="w-14 h-16 rounded-full flex items-center justify-center text-3xl mb-2 ${
+                        isSolved ? 'bg-emerald-500/20 lantern-lit' : 'bg-red-600/40 border border-amber-300/40'
+                    }">
+                        ${isSolved ? '✅' : '🏮'}
+                    </div>
+                    <div class="text-xs font-bold text-amber-300">Lantern #${idx + 1}</div>
+                    <div class="text-sm font-semibold text-white mt-0.5">${isSolved ? r.title : 'Tap to Read'}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function selectRiddle(idx) {
+            state.currentRiddleIdx = idx;
+            playChime(587.33, 0.2);
+            renderRiddleLanterns();
+
+            const r = riddlesData[idx];
+            const solvedCount = state.solvedRiddles.filter(Boolean).length;
+
+            document.getElementById('riddleNumberLabel').textContent = `Lantern Riddle ${idx + 1} of 4`;
+            document.getElementById('riddleScoreLabel').textContent = `Solved: ${solvedCount} / 4`;
+            document.getElementById('riddleQuestionText').textContent = `"${r.question}"`;
+
+            const optionsGrid = document.getElementById('riddleOptionsGrid');
+            optionsGrid.innerHTML = '';
+
+            const feedbackBox = document.getElementById('riddleFeedbackBox');
+            feedbackBox.classList.add('hidden');
+
+            r.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'p-3.5 rounded-xl border border-white/15 bg-white/5 hover:bg-amber-500/20 hover:border-amber-300/60 text-left text-sm font-medium text-white transition';
+                btn.textContent = opt.text;
+
+                if (state.solvedRiddles[idx] && opt.correct) {
+                    btn.className = 'p-3.5 rounded-xl border border-emerald-400 bg-emerald-500/25 text-left text-sm font-bold text-emerald-200';
+                }
+
+                btn.onclick = () => handleRiddleAnswer(idx, opt, btn);
+                optionsGrid.appendChild(btn);
+            });
+
+            if (state.solvedRiddles[idx]) {
+                showRiddleFeedback(true, r.fact);
+            }
+        }
+
+        function handleRiddleAnswer(riddleIdx, option, btnEl) {
+            const r = riddlesData[riddleIdx];
+            if (option.correct) {
+                state.solvedRiddles[riddleIdx] = true;
+                playSuccessMelody();
+                btnEl.className = 'p-3.5 rounded-xl border border-emerald-400 bg-emerald-500/25 text-left text-sm font-bold text-emerald-200';
+                showRiddleFeedback(true, r.fact);
+                renderRiddleLanterns();
+
+                const solvedCount = state.solvedRiddles.filter(Boolean).length;
+                document.getElementById('riddleScoreLabel').textContent = `Solved: ${solvedCount} / 4`;
+
+                if (solvedCount === 4) {
+                    document.getElementById('toFinaleWrapper').classList.remove('hidden');
+                    triggerCelebrationBurst();
+                } else {
+                    // Auto-advance hint or gentle nudge
+                    const nextUnsolved = state.solvedRiddles.findIndex(s => !s);
+                    if (nextUnsolved !== -1) {
+                        setTimeout(() => {
+                            if (state.currentRiddleIdx === riddleIdx) {
+                                selectRiddle(nextUnsolved);
+                            }
+                        }, 2400);
+                    }
+                }
+            } else {
+                playChime(261.63, 0.3, 'sawtooth');
+                btnEl.className = 'p-3.5 rounded-xl border border-red-400/60 bg-red-500/20 text-left text-sm text-red-200 opacity-75';
+                showRiddleFeedback(false, 'Not quite! Read the clues in the riddle again and try another choice.');
+            }
+        }
+
+        function showRiddleFeedback(isCorrect, message) {
+            const box = document.getElementById('riddleFeedbackBox');
+            const title = document.getElementById('riddleFeedbackTitle');
+            const text = document.getElementById('riddleFeedbackText');
+
+            box.classList.remove('hidden');
+            if (isCorrect) {
+                box.className = 'mt-4 p-4 rounded-2xl border border-emerald-400/50 bg-emerald-950/60 text-emerald-100 pop-in';
+                title.textContent = '🎉 Cultural Discovery Unlocked!';
+                title.className = 'font-bold text-base mb-1 text-emerald-300';
+            } else {
+                box.className = 'mt-4 p-4 rounded-2xl border border-red-400/40 bg-red-950/50 text-red-100 pop-in';
+                title.textContent = '🤔 Try Again!';
+                title.className = 'font-bold text-base mb-1 text-red-300';
+            }
+            text.textContent = message;
+        }
+
+        /* ==========================================================================
+           5. STAGE 3: FINALE & KEEPSAKE CERTIFICATE
+           ========================================================================== */
+        function goToFinale() {
+            document.getElementById('screen-riddles').classList.add('hidden');
+            document.getElementById('screen-finale').classList.remove('hidden');
+            setActiveBadge(3);
+            playSuccessMelody();
+
+            // Clone user's custom SVG lantern into keepsake card
+            const originalSVG = document.getElementById('customLanternSVG').cloneNode(true);
+            originalSVG.removeAttribute('id');
+            const cloneContainer = document.getElementById('finaleLanternClone');
+            cloneContainer.innerHTML = '';
+            cloneContainer.appendChild(originalSVG);
+
+            // Populate personalized summary text
+            document.getElementById('summaryShape').innerHTML = `<strong>Frame:</strong> ${shapeInfo[state.shape].name}`;
+            document.getElementById('summaryColor').innerHTML = `<strong>Color:</strong> ${colorInfo[state.color].name}`;
+            document.getElementById('summaryChar').innerHTML = `<strong>Paper-Cut Wish:</strong> ${state.char} (${state.charMeaning})${state.flipped ? ' — hung upside down so luck arrives!' : ''}`;
+
+            triggerCelebrationBurst();
+        }
+
+        function resetGame() {
+            state.craftStep = 1;
+            state.shape = 'round';
+            state.color = 'red';
+            state.char = '福';
+            state.charMeaning = 'Good Fortune';
+            state.flipped = false;
+            state.hasTassel = false;
+            state.isLit = false;
+            state.solvedRiddles = [false, false, false, false];
+
+            document.getElementById('screen-finale').classList.add('hidden');
+            document.getElementById('toFinaleWrapper').classList.add('hidden');
+            document.getElementById('flipCharBtn').textContent = '🔄 Flip Upside Down';
+            document.getElementById('flipCharBtn').classList.remove('bg-amber-400', 'text-slate-950');
+            document.getElementById('tasselBtnTitle').textContent = '1. Tie the Silk Tassel';
+            document.getElementById('candleBtnTitle').textContent = '2. Light the Candle';
+            document.getElementById('btnAttachTassel').classList.remove('border-emerald-400', 'bg-emerald-500/20');
+            document.getElementById('btnLightCandle').classList.remove('border-amber-300', 'bg-amber-500/30');
+
+            selectShape('round');
+            selectColor('red');
+            selectChar('福', 'Good Fortune');
+            startGame();
+        }
+
+        /* ==========================================================================
+           6. STARRY NIGHT & INTERACTIVE FIREWORKS CANVAS
+           ========================================================================== */
+        const canvas = document.getElementById('skyCanvas');
+        const ctx = canvas.getContext('2d');
+        let stars = [];
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            stars = Array.from({ length: 75 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height * 0.75,
+                r: Math.random() * 1.8 + 0.4,
+                alpha: Math.random() * 0.8 + 0.2,
+                speed: Math.random() * 0.015 + 0.005
+            }));
+        }
+
+        function createFirework(x, y) {
+            const palette = ['#fbbf24', '#ef4444', '#f97316', '#34d399', '#fde047', '#f472b6'];
+            const color = palette[Math.floor(Math.random() * palette.length)];
+            for (let i = 0; i < 36; i++) {
+                const angle = (Math.PI * 2 * i) / 36;
+                const speed = Math.random() * 3.5 + 1.5;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    alpha: 1,
+                    color,
+                    size: Math.random() * 2.5 + 1.5
+                });
+            }
+        }
+
+        function triggerCelebrationBurst() {
+            playChime(783.99, 0.35);
+            for (let i = 0; i < 4; i++) {
+                setTimeout(() => {
+                    const rx = canvas.width * (0.2 + Math.random() * 0.6);
+                    const ry = canvas.height * (0.15 + Math.random() * 0.35);
+                    createFirework(rx, ry);
+                }, i * 260);
+            }
+        }
+
+        // Allow clicking anywhere in the background sky during the finale to launch fireworks
+        window.addEventListener('pointerdown', (e) => {
+            if (!document.getElementById('screen-finale').classList.contains('hidden')) {
+                if (e.target.tagName !== 'BUTTON') {
+                    createFirework(e.clientX, e.clientY);
+                    playChime(659.25 + Math.random() * 200, 0.25);
+                }
+            }
+        });
+
+        function animateSky() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Twinkling stars
+            stars.forEach(s => {
+                s.alpha += s.speed;
+                if (s.alpha > 1 || s.alpha < 0.2) s.speed *= -1;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(254, 243, 199, ${s.alpha})`;
+                ctx.fill();
+            });
+
+            // Firework sparks
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.04; // gentle gravity
+                p.alpha -= 0.016;
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+            }
+
+            requestAnimationFrame(animateSky);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            resizeCanvas();
+            animateSky();
+        };
+    </script>
+</body>
+</html>
